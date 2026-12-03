@@ -36,11 +36,24 @@ function useMenu() {
 export function Menu({
   children,
   className,
+  open: openProp,
+  onOpenChange,
 }: {
   children: React.ReactNode;
   className?: string;
+  /** Optional control from outside, for a menu something else can open. */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 }) {
-  const [open, setOpen] = React.useState(false);
+  const [openState, setOpenState] = React.useState(false);
+  const open = openProp ?? openState;
+  const setOpen = React.useCallback(
+    (next: boolean) => {
+      if (openProp === undefined) setOpenState(next);
+      onOpenChange?.(next);
+    },
+    [openProp, onOpenChange],
+  );
   const menuId = React.useId();
   const rootRef = React.useRef<HTMLDivElement>(null);
 
