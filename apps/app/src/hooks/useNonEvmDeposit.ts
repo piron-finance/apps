@@ -57,8 +57,8 @@ export function useNonEvmDeposit(pool?: Pool): NonEvmDepositState {
     if (signer) return undefined;
     if (runtime === "stellar") {
       return stellar.available
-        ? "Connect your Freighter wallet to deposit on Stellar."
-        : "Freighter is needed to deposit on Stellar. Install it from freighter.app.";
+        ? "Connect a Stellar wallet to deposit on Stellar."
+        : "A Stellar wallet is needed to deposit on Stellar.";
     }
     return solana.available
       ? `Connect your ${solana.walletName ?? "Solana"} wallet to deposit on this pool.`
