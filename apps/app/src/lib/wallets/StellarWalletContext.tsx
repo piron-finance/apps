@@ -95,6 +95,14 @@ function loadKit(): Promise<Kit> {
   return kitPromise;
 }
 
+/** A network passphrase in words, for messages. */
+function networkName(passphrase: string): string {
+  if (passphrase === TESTNET_PASSPHRASE) return "Testnet";
+  if (passphrase === "Public Global Stellar Network ; September 2015") return "Mainnet";
+  if (passphrase === "Test SDF Future Network ; October 2022") return "Futurenet";
+  return "another network";
+}
+
 function walletNameOf(kit: Kit): string | undefined {
   try {
     return kit.selectedModule?.productName;
@@ -190,7 +198,26 @@ export function StellarWalletProvider({ children }: { children: React.ReactNode 
     async (xdr: string, passphrase: string) => {
       if (!address) throw new Error("Connect a Stellar wallet first.");
       const kit = await loadKit();
-      const signed = await kit.signTransaction(xdr, { networkPassphrase: passphrase, address });
+      // Varial and most Stellar wallets open on Mainnet. Asked to sign a testnet transaction
+      // there, they refuse with an error that does not say why, so check first and say so.
+      // A wallet that cannot report its network is left to sign.
+      const current = await kit.getNetwork().catch(() => undefined);
+      if (current?.networkPassphrase && current.networkPassphrase !== passphrase) {
+        throw new Error(
+          `Your wallet is on ${networkName(current.networkPassphrase)}. Switch it to ` +
+            `${networkName(passphrase)} in the wallet's settings, then try again.`,
+        );
+      }
+      let signed: { signedTxXdr?: string } | undefined;
+      try {
+        signed = await kit.signTransaction(xdr, { networkPassphrase: passphrase, address });
+      } catch (e) {
+        const message = e instanceof Error ? e.message : String((e as { message?: string })?.message ?? e);
+        if (/declin|reject|denied|cancel|closed/i.test(message)) {
+          throw new Error("The request was declined in your wallet. Nothing was sent.");
+        }
+        throw new Error(message || "The wallet could not sign this transaction.");
+      }
       const envelope = signed?.signedTxXdr;
       if (!envelope) throw new Error("The wallet returned no signed transaction.");
       return envelope;
