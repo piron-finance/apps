@@ -1,8 +1,9 @@
 "use client";
 
+import { networkLabel } from "@/lib/constants/networks";
+
 import { useMemo } from "react";
 import { ExternalLink } from "lucide-react";
-import { getChainName } from "@/lib/constants/chains";
 import type { Instrument, ProductInstance } from "@/lib/api/types";
 import {
   DASH,
@@ -213,7 +214,7 @@ export function HoldingsSection({
                           </p>
                           <p className="mt-0.5 text-[11px] text-subtle-foreground">
                             {INSTRUMENT_TYPE[inst.instrumentType] ?? inst.instrumentType}
-                            {isAll && ` · ${getChainName(inst.chainId)}`}
+                            {isAll && ` · ${networkLabel(inst)}`}
                             {!inst.isActive && " · matured"}
                           </p>
                         </td>
@@ -334,7 +335,7 @@ function InstrumentCard({
           <p className="mt-0.5 font-mono text-[11px] text-subtle-foreground">
             {instrument.cusip || instrument.isin || DASH}
             {showNetwork && (
-              <span className="font-sans"> · {getChainName(instrument.chainId)}</span>
+              <span className="font-sans"> · {networkLabel(instrument)}</span>
             )}
           </p>
         </div>

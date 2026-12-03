@@ -1,10 +1,12 @@
 "use client";
 
+import { networkLabel } from "@/lib/constants/networks";
+
 import Link from "next/link";
 import Image from "next/image";
 import { useAccount } from "wagmi";
 import { ArrowRight } from "lucide-react";
-import { CHAIN_INFO, getChainName } from "@/lib/constants/chains";
+import { CHAIN_INFO } from "@/lib/constants/chains";
 import { getDepositAvailability } from "@/lib/pool-helpers";
 import type { Pool, Product, ProductInstance } from "@/lib/api/types";
 import {
@@ -72,7 +74,7 @@ export function InvestPanel({
               ? `Deposit ${symbol} to receive fund shares.`
               : isAll
                 ? "Figures below cover every network this fund runs on."
-                : `Figures below are for ${getChainName(single!.chainId)} only.`}
+                : `Figures below are for ${networkLabel(single!)} only.`}
           </p>
         </div>
 
@@ -110,7 +112,7 @@ export function InvestPanel({
                   </option>
                   {product.instances.map((i) => (
                     <option key={i.chainId} value={i.chainId}>
-                      {getChainName(i.chainId)}
+                      {networkLabel(i)}
                     </option>
                   ))}
                 </select>
@@ -135,7 +137,7 @@ export function InvestPanel({
                 <Image src={chain.logo} alt="" width={16} height={16} className="rounded-full" />
               )}
               <span className="text-[13px] font-medium text-foreground">
-                {getChainName(single!.chainId)}
+                {networkLabel(single!)}
               </span>
             </div>
           )}
@@ -194,7 +196,7 @@ export function InvestPanel({
               href={`/pool/${single!.poolAddress}?invest=1`}
               className="focus-ring mt-5 flex h-11 w-full items-center justify-center gap-2 rounded bg-brand text-[13px] font-medium text-brand-foreground transition-colors hover:bg-brand-strong"
             >
-              Invest on {getChainName(single!.chainId)}
+              Invest on {networkLabel(single!)}
               <ArrowRight className="h-4 w-4" strokeWidth={2} />
             </Link>
           ) : (
@@ -267,7 +269,7 @@ function NetworkCta({ instance }: { instance: ProductInstance }) {
           style={{ background: chain?.color ?? "hsl(var(--muted))" }}
         />
       )}
-      {getChainName(instance.chainId)}
+      {networkLabel(instance)}
       <ArrowRight
         className="ml-auto h-3.5 w-3.5 text-subtle-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-brand-ink"
         strokeWidth={2}

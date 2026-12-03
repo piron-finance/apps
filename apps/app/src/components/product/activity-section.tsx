@@ -1,8 +1,10 @@
 "use client";
 
+import { networkLabel } from "@/lib/constants/networks";
+
 import { useState } from "react";
 import { ExternalLink } from "lucide-react";
-import { getChainName, getTransactionUrl } from "@/lib/constants/chains";
+import { getTransactionUrl } from "@/lib/constants/chains";
 import type { ProductInstance } from "@/lib/api/types";
 import { formatDateTime, formatNumber, truncateAddress } from "./formatters";
 import { useDeploymentTransactions } from "./use-deployments";
@@ -126,7 +128,7 @@ export function ActivitySection({
                   </td>
                   {isAll && (
                     <td className="py-3 text-[12px] text-muted-foreground">
-                      {getChainName(tx.chainId)}
+                      {networkLabel(tx)}
                     </td>
                   )}
                   <td className="py-3 font-mono text-[12px] text-muted-foreground">
