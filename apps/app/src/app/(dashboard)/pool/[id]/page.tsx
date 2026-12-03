@@ -32,6 +32,7 @@ import { txExplorerUrl } from "@/lib/constants/networks";
 import { NonEvmWalletButton } from "@/components/dashboard/non-evm-wallet-button";
 import { usePoolWallet } from "@/hooks/usePoolWallet";
 import { StellarTestUsdc } from "@/components/dashboard/stellar-test-usdc";
+import { StellarTestXlm } from "@/components/dashboard/stellar-test-xlm";
 
 function formatValue(value: string | number | null | undefined, decimals = 2): string {
   if (value === null || value === undefined) return "—";
@@ -41,6 +42,59 @@ function formatValue(value: string | number | null | undefined, decimals = 2): s
   if (num >= 1_000_000) return `$${(num / 1_000_000).toFixed(decimals)}M`;
   if (num >= 1_000) return `$${(num / 1_000).toFixed(decimals)}K`;
   return `$${num.toFixed(decimals)}`;
+}
+
+/**
+ * An amount in the pool's own asset. A dollar sign is only right for a dollar stablecoin:
+ * an XLM pool showed "$20" for a 20 XLM position, beside interest written in XLM.
+ */
+function assetAmount(
+  pool: Pick<Pool, "assetSymbol">,
+  value: string | number | null | undefined,
+  maxDigits = 4,
+): string {
+  const num = typeof value === "string" ? parseFloat(value) : value;
+  if (num === null || num === undefined || Number.isNaN(num)) return "—";
+  const text = num.toLocaleString(undefined, { maximumFractionDigits: maxDigits });
+  const symbol = pool.assetSymbol ?? "";
+  return /^(USDC|USDT|DAI|PYUSD|USD)$/i.test(symbol) ? `$${text}` : `${text} ${symbol}`.trim();
+}
+
+/**
+ * Days an investor must hold before withdrawing, from the pool's own contract where the
+ * API reports it. Seven was hard-coded for every pool, which blocked withdrawals from a
+ * Stellar pool that has no holding period at all.
+ */
+function holdingDays(feeRates: { holdingPeriodDays?: number | null } | undefined): number {
+  return typeof feeRates?.holdingPeriodDays === "number" ? feeRates.holdingPeriodDays : 7;
+}
+
+/** How long money stays in a non-locked pool, in the forms the page uses. */
+function holdTerms(
+  pool: Pick<Pool, "poolType">,
+  feeRates: { holdingPeriodDays?: number | null } | undefined,
+): { stat: string; chip: string; sentence: string } {
+  if (pool.poolType === "SINGLE_ASSET") {
+    return {
+      stat: "Until maturity",
+      chip: "Repaid at maturity",
+      sentence: "Your deposit and its return are paid out when the deal matures.",
+    };
+  }
+  const days = holdingDays(feeRates);
+  if (days === 0) {
+    return { stat: "None", chip: "No hold", sentence: "No holding period. Withdraw whenever you like." };
+  }
+  return {
+    stat: `${days} day${days === 1 ? "" : "s"}`,
+    chip: `${days} day hold`,
+    sentence: `Minimum ${days}-day hold. Withdraw eligible positions anytime after the hold period.`,
+  };
+}
+
+/** Locked positions still holding money: active, or matured and not yet redeemed. */
+function isOpenLock(position: { status?: string }): boolean {
+  return position.status === "ACTIVE" || position.status === "MATURED";
 }
 
 function formatAPY(value: string | number | null | undefined): string {
@@ -223,6 +277,7 @@ function PoolDetailContent({ pool }: { pool: Pool }) {
   const [depositOpen, setDepositOpen] = useState(false);
   const availability = getDepositAvailability(pool);
   const effectiveApy = getEffectiveApy(pool);
+  const { data: poolFeeRates } = usePoolFeeRates(pool.poolAddress);
 
   // Analytics: record a pool view once per pool (feeds Watchtower "Pool Views").
   useEffect(() => {
@@ -304,7 +359,7 @@ function PoolDetailContent({ pool }: { pool: Pool }) {
           label: "Utilization",
           value: utilization ? `${parseFloat(utilization).toFixed(0)}%` : "—",
         },
-        { label: "Min hold", value: "7 days" },
+        { label: "Min hold", value: holdTerms(pool, poolFeeRates).stat },
       ];
 
   return (
@@ -930,7 +985,14 @@ function DepositModal({
   const tiers = tiersProp || [];
 
   const sharePrice = pool.analytics?.navPerShare ? parseFloat(pool.analytics.navPerShare) : 1;
-  const depositFeeRate = feeRates?.depositFee ? parseFloat(feeRates.depositFee) : 0.001;
+  // The API's own rate where it gives one; 0.1% was a guess shown for every pool, including
+  // Stellar pools, which charge no deposit fee.
+  const depositFeeRate =
+    feeRates?.depositFee !== undefined && feeRates?.depositFee !== null
+      ? parseFloat(feeRates.depositFee)
+      : typeof feeRates?.depositFeeBps === "number"
+        ? feeRates.depositFeeBps / 10_000
+        : 0.001;
   const effectiveApy = getEffectiveApy(pool);
   const apy = effectiveApy.hasValue ? effectiveApy.apy : 0;
   const minDeposit = pool.minInvestment ? parseFloat(pool.minInvestment) : pool.minDeposit ? parseFloat(pool.minDeposit) : 50;
@@ -938,8 +1000,10 @@ function DepositModal({
   const parsedAmount = parseFloat(amount) || 0;
   
 
-  const feeAmount = feeCalc?.fee ? parseFloat(feeCalc.fee) : parsedAmount * depositFeeRate;
-  const netAmount = feeCalc?.netAmount ? parseFloat(feeCalc.netAmount) : parsedAmount - feeAmount;
+  // Only trust an estimate for the amount on screen: the query lags the input by the debounce.
+  const calcFresh = feeCalc && debouncedAmount === amount;
+  const feeAmount = calcFresh && feeCalc?.fee != null ? parseFloat(feeCalc.fee) : parsedAmount * depositFeeRate;
+  const netAmount = calcFresh && feeCalc?.netAmount != null ? parseFloat(feeCalc.netAmount) : parsedAmount - feeAmount;
   const shares = parsedAmount > 0 ? netAmount / sharePrice : 0;
   const estimatedYield = parsedAmount > 0 ? (netAmount * apy) / 100 : 0;
 
@@ -1065,7 +1129,9 @@ function DepositModal({
       <>
         <div className="mb-4 flex flex-wrap gap-2">
           <span className="px-3 py-1 text-[11px] text-muted-foreground border border-border-subtle rounded-lg">{pool.assetSymbol} only</span>
-          {!isLockedPool && <span className="px-3 py-1 text-[11px] text-foreground border border-border-subtle rounded-lg">7 day hold</span>}
+          {!isLockedPool && (
+            <span className="px-3 py-1 text-[11px] text-foreground border border-border-subtle rounded-lg">{holdTerms(pool, feeRates).chip}</span>
+          )}
           {isLockedPool && <span className="px-3 py-1 text-[11px] text-muted-foreground border border-border-subtle rounded-lg">Fixed APY</span>}
         </div>
       <p className="text-[12px] text-muted-foreground mb-5">
@@ -1098,8 +1164,15 @@ function DepositModal({
             Max
           </button>
         </div>
-        <p className="text-[11px] text-muted-foreground mt-1">≈ ${parsedAmount.toLocaleString()}</p>
+        {/* A dollar estimate only means something for a dollar asset; "≈ $100" under 100 XLM did not. */}
+        {/^(USDC|USDT|DAI|PYUSD|USD)$/i.test(pool.assetSymbol ?? "") && (
+          <p className="text-[11px] text-muted-foreground mt-1">≈ ${parsedAmount.toLocaleString()}</p>
+        )}
         <p className="text-[11px] text-muted-foreground mt-3">Min deposit {minDeposit.toLocaleString()} {pool.assetSymbol}</p>
+
+        {isNonEvm && nonEvmSigner && (
+          <StellarTestXlm pool={pool} account={nonEvmSigner} onFunded={() => refetchNonEvmBalance()} />
+        )}
 
         {isNonEvm && nonEvmSigner && (
           <StellarTestUsdc
@@ -1218,11 +1291,11 @@ function DepositModal({
             <>
               <div className="flex justify-between text-[12px]">
                 <span className="text-muted-foreground">Estimated 12-month yield</span>
-                <span className="text-foreground">{parsedAmount > 0 ? `$${estimatedYield.toFixed(2)}` : "—"}</span>
+                <span className="text-foreground">{parsedAmount > 0 ? assetAmount(pool, estimatedYield, 2) : "—"}</span>
               </div>
               <div className="flex justify-between text-[12px]">
                 <span className="text-muted-foreground">Deposit fee ({feePercent}%)</span>
-                <span className="text-foreground">{parsedAmount > 0 ? `$${feeAmount.toFixed(2)}` : "—"}</span>
+                <span className="text-foreground">{parsedAmount > 0 ? assetAmount(pool, feeAmount, 4) : "—"}</span>
               </div>
               <div className="flex justify-between text-[12px]">
                 <span className="text-muted-foreground">You receive (shares)</span>
@@ -1274,7 +1347,7 @@ function DepositModal({
         <p className="mt-4 text-[11px] leading-relaxed text-subtle-foreground">
           {isLockedPool
             ? "Funds are locked until maturity. Early exit incurs a penalty."
-            : "Minimum 7-day hold. Withdraw eligible positions anytime after the hold period."}
+            : holdTerms(pool, feeRates).sentence}
         </p>
       </div>
       </>
@@ -1287,6 +1360,8 @@ function DepositModal({
 function YourPositions({ pool }: { pool: Pool }) {
   const { address, isConnected } = usePoolWallet(pool);
   const { data: position, isLoading } = useUserPositionInPool(address, pool.poolAddress);
+  const { data: feeRates } = usePoolFeeRates(pool.poolAddress);
+  const holdDays = holdingDays(feeRates);
   const { pendingForPool } = usePendingTx();
   const pending = pendingForPool(pool.poolAddress);
   const [withdrawAmount, setWithdrawAmount] = useState("");
@@ -1398,7 +1473,7 @@ function YourPositions({ pool }: { pool: Pool }) {
   const isMaturedSingleAsset = isSingleAsset && poolStatus === "MATURED";
   const firstDepositTime = position.firstDepositTime || position.lastDepositTime || position.lastActivityDate;
   const daysHeld = position.daysHeld || 0;
-  const canWithdraw = isSingleAsset ? isMaturedSingleAsset : daysHeld >= 7;
+  const canWithdraw = isSingleAsset ? isMaturedSingleAsset : daysHeld >= holdDays;
   const holdStatusLabel = isSingleAsset
     ? isMaturedSingleAsset
       ? "Matured"
@@ -1407,7 +1482,7 @@ function YourPositions({ pool }: { pool: Pool }) {
         : "Awaiting maturity"
     : canWithdraw
       ? "Unlocked"
-      : `${Math.max(7 - daysHeld, 0)}d remaining`;
+      : `${Math.max(Math.ceil(holdDays - daysHeld), 0)}d remaining`;
   const primaryActionLabel = isMaturedSingleAsset ? "Redeem" : "Withdraw";
 
   return (
@@ -1416,7 +1491,7 @@ function YourPositions({ pool }: { pool: Pool }) {
         <div>
           <h3 className="text-[13.5px] font-semibold tracking-tight text-foreground">Your positions</h3>
           <p className="text-[11px] text-muted-foreground mt-0.5">
-            {totalShares.toLocaleString()} shares · ${currentValue.toLocaleString()}
+            {totalShares.toLocaleString()} shares · {assetAmount(pool, currentValue)}
           </p>
         </div>
         <button
@@ -1482,10 +1557,10 @@ function YourPositions({ pool }: { pool: Pool }) {
         </div>
         <div className="flex justify-between gap-3 md:block">
           <span className="text-[11px] text-muted-foreground md:hidden">Current value</span>
-          <span className="text-[12px] text-foreground">${currentValue.toLocaleString(undefined, { maximumFractionDigits: 2 })}</span>
+          <span className="text-[12px] text-foreground">{assetAmount(pool, currentValue, 2)}</span>
           {totalReturn !== 0 && (
             <span className={`text-[10px] ml-1 ${totalReturn >= 0 ? "text-positive" : "text-negative"}`}>
-              ({totalReturn >= 0 ? "+" : ""}${totalReturn.toFixed(2)})
+              ({totalReturn >= 0 ? "+" : "−"}{assetAmount(pool, Math.abs(totalReturn), 2)})
             </span>
           )}
         </div>
@@ -1536,11 +1611,11 @@ function YourPositions({ pool }: { pool: Pool }) {
             <div className="space-y-2 mb-4">
               <div className="flex justify-between text-[12px]">
                 <span className="text-muted-foreground">Withdrawal fee</span>
-                <span className="text-foreground">${withdrawPreview.fee || "0.00"}</span>
+                <span className="text-foreground">{assetAmount(pool, withdrawPreview.fee || "0")}</span>
               </div>
               <div className="flex justify-between text-[12px]">
                 <span className="text-muted-foreground">You receive</span>
-                <span className="text-foreground">${withdrawPreview.netAmount || withdrawAmount}</span>
+                <span className="text-foreground">{assetAmount(pool, withdrawPreview.netAmount || withdrawAmount)}</span>
               </div>
               <div className="flex justify-between text-[12px]">
                 <span className="text-muted-foreground">Method</span>
@@ -1676,8 +1751,11 @@ function LockedPositions({ pool }: { pool: Pool }) {
     );
   }
 
-  const totalPrincipal = poolPositions.reduce((sum, p) => sum + parseFloat(p.principal || "0"), 0);
-  const totalExpectedInterest = poolPositions.reduce((sum, p) => sum + parseFloat(p.expectedInterest || "0"), 0);
+  // Totals count money still locked. An exited or redeemed position stays in the list as
+  // history, but adding it in showed "$40 locked" for a wallet with 20 XLM left in the pool.
+  const openPositions = poolPositions.filter(isOpenLock);
+  const totalPrincipal = openPositions.reduce((sum, p) => sum + parseFloat(p.principal || "0"), 0);
+  const totalExpectedInterest = openPositions.reduce((sum, p) => sum + parseFloat(p.expectedInterest || "0"), 0);
   const activeCount = poolPositions.filter((p) => p.status === "ACTIVE").length;
   const maturedCount = poolPositions.filter((p) => p.status === "MATURED").length;
 
@@ -1726,9 +1804,8 @@ function LockedPositions({ pool }: { pool: Pool }) {
         <div>
           <h3 className="text-[13.5px] font-semibold tracking-tight text-foreground">Your locked positions</h3>
           <p className="text-[11px] text-muted-foreground mt-0.5">
-            {poolPositions.length} position{poolPositions.length !== 1 ? "s" : ""} · 
-            ${totalPrincipal.toLocaleString()} locked · 
-            ${totalExpectedInterest.toLocaleString()} expected interest
+            {poolPositions.length} position{poolPositions.length !== 1 ? "s" : ""} · {assetAmount(pool, totalPrincipal)} locked ·{" "}
+            {assetAmount(pool, totalExpectedInterest)} expected interest
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -1770,7 +1847,7 @@ function LockedPositions({ pool }: { pool: Pool }) {
             </div>
             <div className="flex justify-between gap-3 md:block">
               <span className="text-[11px] text-muted-foreground md:hidden">Principal</span>
-              <span className="text-[12px] text-foreground">${principal.toLocaleString()}</span>
+              <span className="text-[12px] text-foreground">{assetAmount(pool, principal)}</span>
               {position.expectedInterestFormatted && (
                 <span className="text-[10px] text-brand-ink ml-1">+{position.expectedInterestFormatted}</span>
               )}
@@ -1854,13 +1931,13 @@ function LockedPositions({ pool }: { pool: Pool }) {
               <div className="space-y-3 mb-6 p-4 bg-surface-sunken rounded-lg border border-border-subtle">
                 <div className="flex justify-between text-[12px]">
                   <span className="text-muted-foreground">Principal</span>
-                  <span className="text-foreground">${parseFloat(earlyExitPreview.principal).toLocaleString()}</span>
+                  <span className="text-foreground">{assetAmount(pool, earlyExitPreview.principal)}</span>
                 </div>
                 <div className="flex justify-between text-[12px]">
                   <span className="text-muted-foreground">
                     {earlyExitPreview.interestPayment === "UPFRONT" ? "Interest Paid Upfront" : "Interest Earned"}
                   </span>
-                  <span className="text-brand-ink">+${parseFloat(earlyExitPreview.proRataInterest).toLocaleString()}</span>
+                  <span className="text-brand-ink">+{assetAmount(pool, earlyExitPreview.proRataInterest)}</span>
                 </div>
                 <div className="flex justify-between text-[12px]">
                   <span className="text-muted-foreground">Days Completed</span>
@@ -1869,19 +1946,19 @@ function LockedPositions({ pool }: { pool: Pool }) {
                 <div className="border-t border-border-subtle pt-3">
                   <div className="flex justify-between text-[12px]">
                     <span className="text-negative">Early Exit Penalty ({earlyExitPreview.penaltyPercentage}%)</span>
-                    <span className="text-negative">-${parseFloat(earlyExitPreview.penalty).toLocaleString()}</span>
+                    <span className="text-negative">−{assetAmount(pool, earlyExitPreview.penalty)}</span>
                   </div>
                   {parseFloat(earlyExitPreview.forfeitedInterest) > 0 && (
                     <div className="flex justify-between text-[12px] mt-2">
                       <span className="text-muted-foreground">Forfeited Interest</span>
-                      <span className="text-muted-foreground">-${parseFloat(earlyExitPreview.forfeitedInterest).toLocaleString()}</span>
+                      <span className="text-muted-foreground">−{assetAmount(pool, earlyExitPreview.forfeitedInterest)}</span>
                     </div>
                   )}
                 </div>
                 <div className="border-t border-border-subtle pt-3">
                   <div className="flex justify-between text-[14px]">
                     <span className="text-foreground font-medium">You Receive</span>
-                    <span className="text-foreground font-medium">${parseFloat(earlyExitPreview.estimatedPayout).toLocaleString()}</span>
+                    <span className="text-foreground font-medium">{assetAmount(pool, earlyExitPreview.estimatedPayout)}</span>
                   </div>
                 </div>
                 {earlyExitPreview.note && (
@@ -1930,10 +2007,12 @@ function LockedAPYCard({ pool, tiers, lockedMetrics, availability, onDeposit }: 
     (p) => p.poolAddress?.toLowerCase() === pool.poolAddress?.toLowerCase()
   ) || [];
 
-  const hasPositions = poolPositions.length > 0;
-  const totalPrincipal = poolPositions.reduce((sum, p) => sum + parseFloat(p.principal || "0"), 0);
-  const totalExpectedInterest = poolPositions.reduce((sum, p) => sum + parseFloat(p.expectedInterest || "0"), 0);
-  const maturedCount = poolPositions.filter((p) => p.status === "MATURED").length;
+  // Only positions still holding money: an exited one is history, not a locked deposit.
+  const openPositions = poolPositions.filter(isOpenLock);
+  const hasPositions = openPositions.length > 0;
+  const totalPrincipal = openPositions.reduce((sum, p) => sum + parseFloat(p.principal || "0"), 0);
+  const totalExpectedInterest = openPositions.reduce((sum, p) => sum + parseFloat(p.expectedInterest || "0"), 0);
+  const maturedCount = openPositions.filter((p) => p.status === "MATURED").length;
 
   // Calculate APY range from tiers
   const apyValues = tiers.map(t => parseFloat(t.interestRatePercent));
@@ -1974,13 +2053,13 @@ function LockedAPYCard({ pool, tiers, lockedMetrics, availability, onDeposit }: 
         <div className="mb-4 p-3 rounded-lg bg-surface-sunken border border-border-subtle">
           <span className="text-[10px] text-muted-foreground uppercase tracking-wider">Your locked deposits</span>
           <div className="mt-1 flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between">
-            <span className="text-xl font-semibold text-foreground">${totalPrincipal.toLocaleString()}</span>
+            <span className="text-xl font-semibold text-foreground">{assetAmount(pool, totalPrincipal)}</span>
             <span className="text-[12px] text-brand-ink">
-              +${totalExpectedInterest.toLocaleString()} expected
+              +{assetAmount(pool, totalExpectedInterest)} expected
             </span>
           </div>
           <p className="text-[11px] text-muted-foreground mt-1">
-            {poolPositions.length} position{poolPositions.length !== 1 ? "s" : ""}
+            {openPositions.length} open position{openPositions.length !== 1 ? "s" : ""}
             {maturedCount > 0 && ` · ${maturedCount} ready to redeem`}
           </p>
         </div>
@@ -2058,6 +2137,7 @@ function APYCard({
 }) {
   const { address, isConnected, connect: open } = usePoolWallet(pool);
   const { data: position } = useUserPositionInPool(address, pool.poolAddress);
+  const { data: apyFeeRates } = usePoolFeeRates(pool.poolAddress);
 
   const navPerShare = pool.analytics?.navPerShare;
   const isFixed = effectiveApy.isFixed;
@@ -2156,7 +2236,7 @@ function APYCard({
         {!isConnected
           ? "Connect a wallet to see your positions and start earning yield in this pool."
           : canDeposit
-          ? "Yield accrues daily. Withdraw eligible positions anytime after the 7-day hold."
+          ? `Yield accrues daily. ${holdTerms(pool, apyFeeRates).sentence}`
           : availability.reason}
       </p>
     </div>
@@ -2329,10 +2409,19 @@ function HoldingExitsCard({ pool, isLockedPool, tiers: tiersProp }: { pool: Pool
     ? `${(parseFloat(feeRates.withdrawalFee) * 100).toFixed(2)}%`
     : "0.15%";
 
-  const queueLength = withdrawalQueue?.queue?.length || 0;
-  const queueAmount = withdrawalQueue?.totalQueued
-    ? formatValue(withdrawalQueue.totalQueued)
-    : "$0";
+  // The API answers with the wallet's own requests (`requests`, each `processed` or not);
+  // reading `queue` and `totalQueued`, which it never sends, kept this row hidden.
+  const queued: Array<{ processed?: boolean; estimatedValue?: string }> = (withdrawalQueue?.requests ?? []).filter(
+    (r: { processed?: boolean }) => !r.processed,
+  );
+  const queueLength = queued.length;
+  const queueAmount = assetAmount(
+    pool,
+    queued.reduce((sum, r) => sum + parseFloat(r.estimatedValue || "0"), 0),
+    2,
+  );
+  const holdDays = holdingDays(feeRates);
+  const holdLabel = holdDays === 0 ? "None" : `${holdDays} day${holdDays === 1 ? "" : "s"}`;
 
   // Use tiers passed from parent
   const tiers = tiersProp || [];
@@ -2384,30 +2473,44 @@ function HoldingExitsCard({ pool, isLockedPool, tiers: tiersProp }: { pool: Pool
       <p className="text-[11px] text-muted-foreground mb-4">How capital moves in and out of the pool.</p>
 
       <div className="space-y-2.5">
-        <div className="flex justify-between text-[12px]">
-          <span className="text-muted-foreground">Minimum holding period</span>
-          <span className="text-foreground">7 days</span>
-        </div>
-        <div className="flex justify-between text-[12px]">
-          <span className="text-muted-foreground">Withdrawal model</span>
-          <span className="text-foreground">Instant if reserves, else queue</span>
-        </div>
+        {/* A term deal pays out at maturity: it has no holding period and no queue. */}
+        {pool.poolType === "SINGLE_ASSET" ? (
+          <div className="flex justify-between text-[12px]">
+            <span className="text-muted-foreground">Redemption</span>
+            <span className="text-foreground">At maturity</span>
+          </div>
+        ) : (
+          <>
+            <div className="flex justify-between text-[12px]">
+              <span className="text-muted-foreground">Minimum holding period</span>
+              <span className="text-foreground">{holdLabel}</span>
+            </div>
+            <div className="flex justify-between text-[12px]">
+              <span className="text-muted-foreground">Withdrawal model</span>
+              <span className="text-foreground">Instant if reserves, else queue</span>
+            </div>
+          </>
+        )}
         <div className="flex justify-between text-[12px]">
           <span className="text-muted-foreground">Withdrawal fee</span>
           <span className="text-foreground">{withdrawalFee}</span>
         </div>
         {queueLength > 0 && (
           <div className="flex justify-between text-[12px]">
-            <span className="text-muted-foreground">Current queue</span>
-            <span className="text-warning">{queueLength} requests · {queueAmount}</span>
+            <span className="text-muted-foreground">Your queued withdrawals</span>
+            <span className="text-warning">{queueLength} request{queueLength === 1 ? "" : "s"} · {queueAmount}</span>
           </div>
         )}
       </div>
 
-      <div className="mt-4 flex flex-wrap gap-2">
-        <span className="px-2 py-1 text-[10px] text-muted-foreground border border-border-subtle rounded">Queue visible in app</span>
-        <span className="px-2 py-1 text-[10px] text-muted-foreground border border-border-subtle rounded">No lockup after 7 days</span>
-      </div>
+      {pool.poolType !== "SINGLE_ASSET" && (
+        <div className="mt-4 flex flex-wrap gap-2">
+          <span className="px-2 py-1 text-[10px] text-muted-foreground border border-border-subtle rounded">Queue visible in app</span>
+          <span className="px-2 py-1 text-[10px] text-muted-foreground border border-border-subtle rounded">
+            {holdDays === 0 ? "No lockup" : `No lockup after ${holdLabel}`}
+          </span>
+        </div>
+      )}
     </div>
   );
 }
