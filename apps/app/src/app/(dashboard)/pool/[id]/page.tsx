@@ -30,6 +30,7 @@ import { PoolTrustPanel, VerifiedMark } from "@/components/dashboard/pool-trust-
 import { usePendingTx, useReconcilePending, type PendingTx } from "@/lib/context/PendingTxContext";
 import { txExplorerUrl } from "@/lib/constants/networks";
 import { NonEvmWalletButton } from "@/components/dashboard/non-evm-wallet-button";
+import { usePoolWallet } from "@/hooks/usePoolWallet";
 import { StellarTestUsdc } from "@/components/dashboard/stellar-test-usdc";
 
 function formatValue(value: string | number | null | undefined, decimals = 2): string {
@@ -1284,7 +1285,7 @@ function DepositModal({
 }
 
 function YourPositions({ pool }: { pool: Pool }) {
-  const { address, isConnected } = useAccount();
+  const { address, isConnected } = usePoolWallet(pool);
   const { data: position, isLoading } = useUserPositionInPool(address, pool.poolAddress);
   const { pendingForPool } = usePendingTx();
   const pending = pendingForPool(pool.poolAddress);
@@ -1583,7 +1584,7 @@ function YourPositions({ pool }: { pool: Pool }) {
 }
 
 function LockedPositions({ pool }: { pool: Pool }) {
-  const { address, isConnected } = useAccount();
+  const { address, isConnected } = usePoolWallet(pool);
   const { data: lockedPositionsData, isLoading } = useUserLockedPositions(address);
   const { pendingForPool } = usePendingTx();
   const pending = pendingForPool(pool.poolAddress);
@@ -1921,8 +1922,7 @@ function LockedPositions({ pool }: { pool: Pool }) {
 }
 
 function LockedAPYCard({ pool, tiers, lockedMetrics, availability, onDeposit }: { pool: Pool; tiers: any[]; lockedMetrics: any; availability: DepositAvailability; onDeposit: () => void }) {
-  const { address, isConnected } = useAccount();
-  const { open } = useWeb3Modal();
+  const { address, isConnected, connect: open } = usePoolWallet(pool);
   const { data: lockedPositionsData } = useUserLockedPositions(address);
 
   // Filter to positions in this pool
@@ -2056,8 +2056,7 @@ function APYCard({
   effectiveApy: ReturnType<typeof getEffectiveApy>;
   onDeposit: () => void;
 }) {
-  const { address, isConnected } = useAccount();
-  const { open } = useWeb3Modal();
+  const { address, isConnected, connect: open } = usePoolWallet(pool);
   const { data: position } = useUserPositionInPool(address, pool.poolAddress);
 
   const navPerShare = pool.analytics?.navPerShare;
@@ -2317,7 +2316,7 @@ function AllocationCard({ pool }: { pool: Pool }) {
 }
 
 function HoldingExitsCard({ pool, isLockedPool, tiers: tiersProp }: { pool: Pool; isLockedPool?: boolean; tiers?: any[] }) {
-  const { address } = useAccount();
+  const { address } = usePoolWallet(pool);
   const { data: feeRates } = usePoolFeeRates(pool.poolAddress);
   // Withdrawal queue only exists on StableYield pools
   const isStableYield = pool.poolType === "STABLE_YIELD";

@@ -1,5 +1,7 @@
 "use client";
 
+import { networkLabel } from "@/lib/constants/networks";
+
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
@@ -26,7 +28,6 @@ import {
   useDeploymentNavHistories,
   useDeploymentPools,
 } from "@/components/product/use-deployments";
-import { getChainName } from "@/lib/constants/chains";
 import { poolTypeLabel } from "@/lib/pool-helpers";
 import type { Product } from "@/lib/api/types";
 
@@ -94,7 +95,7 @@ function ProductDetail({ product }: { product: Product }) {
     multi && (scope === "all" || scopedInstances.length === product.instances.length);
   const scopeLabel = isAll
     ? `all ${product.aggregates.instanceCount} networks`
-    : getChainName(scopedInstances[0]!.chainId);
+    : networkLabel(scopedInstances[0]!);
 
   // Detail for every deployment: the investor grand total needs all of them
   // regardless of scope, and the queries are shared with the scoped views.
@@ -151,8 +152,8 @@ function ProductDetail({ product }: { product: Product }) {
               subtitle: isAll
                 ? product.aggregates.instanceCount > 1
                   ? `Summed across ${product.aggregates.instanceCount} networks`
-                  : getChainName(scopedInstances[0]!.chainId)
-                : getChainName(scopedInstances[0]!.chainId),
+                  : networkLabel(scopedInstances[0]!)
+                : networkLabel(scopedInstances[0]!),
             },
             {
               label: rateLabel,
@@ -168,7 +169,7 @@ function ProductDetail({ product }: { product: Product }) {
               subtitle:
                 isAll && product.aggregates.instanceCount > 1
                   ? `${symbol} · weighted average`
-                  : `${symbol} · ${getChainName(scopedInstances[0]!.chainId)}`,
+                  : `${symbol} · ${networkLabel(scopedInstances[0]!)}`,
             },
             {
               label: "Risk rating",

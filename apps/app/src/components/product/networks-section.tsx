@@ -1,9 +1,11 @@
 "use client";
 
+import { networkLabel } from "@/lib/constants/networks";
+
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, Check } from "lucide-react";
-import { CHAIN_INFO, getChainName, isTestnet } from "@/lib/constants/chains";
+import { CHAIN_INFO, isTestnet } from "@/lib/constants/chains";
 import { getDepositAvailability } from "@/lib/pool-helpers";
 import type { Pool, Product, ProductInstance } from "@/lib/api/types";
 import type { ChainScope } from "./aggregate";
@@ -75,7 +77,7 @@ export function NetworksSection({
             note={
               pools.length > 1
                 ? "On-chain addresses for each deployment."
-                : `On-chain addresses for the ${getChainName(pools[0]!.chainId)} deployment.`
+                : `On-chain addresses for the ${networkLabel(pools[0]!)} deployment.`
             }
           />
           <div className="space-y-4">
@@ -83,7 +85,7 @@ export function NetworksSection({
               <div key={pool.poolAddress} className="rounded-lg border border-border">
                 {pools.length > 1 && (
                   <p className="border-b border-border-subtle px-5 py-2.5 text-[12px] font-medium text-foreground">
-                    {getChainName(pool.chainId)}
+                    {networkLabel(pool)}
                   </p>
                 )}
                 <div className="px-5 py-2">
@@ -149,7 +151,7 @@ function NetworkRow({
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <p className="text-[13.5px] font-medium text-foreground">
-              {getChainName(instance.chainId)}
+              {networkLabel(instance)}
             </p>
             {selected && (
               <span className="inline-flex items-center gap-1 rounded-full bg-brand-soft px-2 py-0.5 text-[10.5px] font-medium text-brand-ink">

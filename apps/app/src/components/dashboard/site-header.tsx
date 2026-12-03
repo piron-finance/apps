@@ -3,11 +3,10 @@
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
-import { useAccount } from "wagmi";
-import { useWeb3Modal } from "@web3modal/wagmi/react";
 
 import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { ChainSwitcher } from "@/components/dashboard/chain-switcher";
+import { WalletButton } from "@/components/dashboard/wallet-button";
 import { cn } from "@/lib/utils";
 
 const NAV_ITEMS = [
@@ -56,8 +55,6 @@ function NavLink({
 
 export function SiteHeader() {
   const pathname = usePathname() ?? "";
-  const { address, isConnected } = useAccount();
-  const { open } = useWeb3Modal();
 
   return (
     <header className="sticky top-0 z-50 border-b border-border bg-background/90 backdrop-blur-md">
@@ -104,30 +101,7 @@ export function SiteHeader() {
           <ChainSwitcher />
           <ThemeToggle />
 
-          <button
-            type="button"
-            onClick={() => open()}
-            className={cn(
-              "focus-ring ml-1 inline-flex h-8 items-center gap-2 rounded px-3 text-[12.5px] font-medium",
-              isConnected
-                ? "border border-border text-foreground hover:border-border-strong hover:bg-muted"
-                : "bg-foreground text-background hover:bg-foreground/88",
-            )}
-          >
-            {isConnected && address ? (
-              <>
-                <span className="h-1.5 w-1.5 rounded-full bg-positive" />
-                <span
-                  data-numeric
-                  className="font-mono text-[12px] tracking-tight"
-                >
-                  {address.slice(0, 6)}…{address.slice(-4)}
-                </span>
-              </>
-            ) : (
-              "Connect"
-            )}
-          </button>
+          <WalletButton />
         </div>
       </div>
 

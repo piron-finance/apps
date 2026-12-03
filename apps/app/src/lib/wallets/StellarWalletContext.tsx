@@ -1,44 +1,46 @@
 "use client";
 
 import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
-import {
-  isConnected,
-  isAllowed,
-  requestAccess,
-  getAddress,
-  getNetwork,
-  signTransaction,
-} from "@stellar/freighter-api";
 
 /**
- * Freighter, the Stellar browser wallet.
+ * Any Stellar wallet, through Stellar Wallets Kit.
  *
- * Freighter is to Stellar what MetaMask is to Ethereum: an extension that holds the
- * investor's keys and signs on request. It is the wallet the Stellar ecosystem actually
- * uses, and it is the reason a Stellar deposit can be made from a browser at all — the
- * backend builds the transaction, the extension signs it, nothing ever sees a secret key.
+ * This used to speak to Freighter only, through its own API, so an investor using xBull,
+ * LOBSTR, Albedo, Hana, Rabet or any other Stellar wallet had no way in. The kit puts
+ * one interface in front of all of them and shows its own picker, listing the wallets
+ * the visitor has installed and offering to install the rest. Varial (formerly Freighter)
+ * is one of them, so nothing that worked before stops working.
  *
- * It differs from an EVM wallet in three ways that shape this file:
+ * Stellar signing differs from EVM signing in three ways that shape this file:
  *
  *   - **It signs XDR, not calldata.** The backend returns a base64 transaction envelope
- *     and the network passphrase it was built for; Freighter signs that envelope whole.
+ *     and the network passphrase it was built for; the wallet signs that envelope whole.
  *   - **The passphrase is the network identity.** There is no numeric chain id to switch
  *     to. Signing with the wrong passphrase produces a signature the network rejects, so
- *     the passphrase travels with the transaction and is checked against the wallet's.
- *   - **A prepared Soroban envelope expires.** EVM calldata is good forever; a simulated
- *     Soroban transaction carries time bounds of a few minutes. So the flow is build,
- *     sign and submit promptly rather than build now and sign later.
+ *     the passphrase travels with the transaction.
+ *   - **A prepared Soroban envelope expires.** A simulated Soroban transaction carries
+ *     time bounds of a few minutes, so the flow is build, sign and submit promptly.
+ *
+ * The kit is loaded on first use in the browser, never on the server: it touches
+ * `window` and `localStorage` as it initialises.
  */
 
 export interface StellarWallet {
   /** G… address of the connected account, or undefined. */
   address?: string;
-  /** The network passphrase Freighter is currently set to. */
+  /** The network passphrase the wallet reports, when it reports one. */
   networkPassphrase?: string;
-  /** False when the extension is not installed. */
+  /** The connected wallet's name, for labels ("xBull", "Varial"). */
+  walletName?: string;
+  /**
+   * Whether a Stellar wallet can be offered at all. Always true in a browser: the picker
+   * lists installed wallets and offers to install the others, so there is always a next
+   * step to show.
+   */
   available: boolean;
   connecting: boolean;
   error?: string;
+  /** Opens the wallet picker and resolves with the chosen account. */
   connect: () => Promise<string | undefined>;
   disconnect: () => void;
   /**
@@ -46,7 +48,7 @@ export interface StellarWallet {
    *
    * Takes the passphrase the envelope was built for rather than reading it from the
    * wallet: a mismatch has to be an error, not something quietly signed for the wrong
-   * network. Freighter is asked to sign for that passphrase and refuses if it disagrees.
+   * network.
    */
   signXdr: (xdr: string, networkPassphrase: string) => Promise<string>;
 }
@@ -65,46 +67,76 @@ const StellarWalletContext = createContext<StellarWallet>(NOT_CONNECTED);
 
 /** Where the choice to stay connected is remembered, per browser. */
 const STORAGE_KEY = "piron_stellar_connected_v1";
+const TESTNET_PASSPHRASE = "Test SDF Network ; September 2015";
+
+type Kit = typeof import("@creit.tech/stellar-wallets-kit/sdk").StellarWalletsKit;
+let kitPromise: Promise<Kit> | null = null;
+
+/** Load and initialise the kit once per page. */
+function loadKit(): Promise<Kit> {
+  if (!kitPromise) {
+    kitPromise = (async () => {
+      const [{ StellarWalletsKit }, { defaultModules }, { Networks }] = await Promise.all([
+        import("@creit.tech/stellar-wallets-kit/sdk"),
+        import("@creit.tech/stellar-wallets-kit/modules/utils"),
+        import("@creit.tech/stellar-wallets-kit/types"),
+      ]);
+      StellarWalletsKit.init({
+        modules: defaultModules(),
+        network: Networks.TESTNET,
+        authModal: { showInstallLabel: true, hideUnsupportedWallets: false },
+      });
+      return StellarWalletsKit;
+    })().catch((e) => {
+      kitPromise = null;
+      throw e;
+    });
+  }
+  return kitPromise;
+}
+
+function walletNameOf(kit: Kit): string | undefined {
+  try {
+    return kit.selectedModule?.productName;
+  } catch {
+    return undefined;
+  }
+}
 
 export function StellarWalletProvider({ children }: { children: React.ReactNode }) {
   const [address, setAddress] = useState<string | undefined>();
   const [networkPassphrase, setNetworkPassphrase] = useState<string | undefined>();
+  const [walletName, setWalletName] = useState<string | undefined>();
   const [available, setAvailable] = useState(false);
   const [connecting, setConnecting] = useState(false);
   const [error, setError] = useState<string | undefined>();
 
-  // Freighter injects asynchronously, so a synchronous check on first render reports
-  // "not installed" for a wallet that is about to appear. Every call in its API is a
-  // promise for the same reason.
+  // Reconnect silently only if this browser opted in before. Asking for an address on
+  // page load would open a wallet prompt nobody asked for, so a wallet that wants to
+  // prompt here simply stays disconnected until the visitor presses Connect.
   useEffect(() => {
+    setAvailable(typeof window !== "undefined");
+    const optedIn = (() => {
+      try {
+        return localStorage.getItem(STORAGE_KEY) === "1";
+      } catch {
+        return false;
+      }
+    })();
+    if (!optedIn) return;
     let cancelled = false;
     (async () => {
       try {
-        const installed = await isConnected();
-        if (cancelled) return;
-        setAvailable(Boolean(installed?.isConnected));
-        if (!installed?.isConnected) return;
-
-        // Reconnect silently only if this browser both opted in and still has the
-        // permission. Calling requestAccess here instead would pop the extension open
-        // on page load, which is a prompt nobody asked for.
-        const optedIn = (() => {
-          try {
-            return localStorage.getItem(STORAGE_KEY) === "1";
-          } catch {
-            return false;
-          }
-        })();
-        if (!optedIn) return;
-        const allowed = await isAllowed();
-        if (cancelled || !allowed?.isAllowed) return;
-        const [addr, net] = await Promise.all([getAddress(), getNetwork()]);
-        if (cancelled) return;
-        if (addr?.address) setAddress(addr.address);
-        if (net?.networkPassphrase) setNetworkPassphrase(net.networkPassphrase);
+        const kit = await loadKit();
+        const { address: addr } = await kit.getAddress();
+        if (cancelled || !addr) return;
+        setAddress(addr);
+        setWalletName(walletNameOf(kit));
+        const net = await kit.getNetwork().catch(() => undefined);
+        if (!cancelled) setNetworkPassphrase(net?.networkPassphrase ?? TESTNET_PASSPHRASE);
       } catch {
-        // Treated as "no wallet". Freighter's API rejects rather than returning a flag
-        // in several cases, and none of them should break the page.
+        // Treated as "not connected". Several wallets reject rather than return a flag,
+        // and none of them should break the page.
       }
     })();
     return () => {
@@ -116,28 +148,23 @@ export function StellarWalletProvider({ children }: { children: React.ReactNode 
     setConnecting(true);
     setError(undefined);
     try {
-      const installed = await isConnected();
-      if (!installed?.isConnected) {
-        setAvailable(false);
-        throw new Error(
-          "Freighter is not installed. It is the Stellar wallet extension, available at freighter.app."
-        );
-      }
-      setAvailable(true);
-      const granted = await requestAccess();
-      if (granted?.error) throw new Error(String(granted.error));
-      if (!granted?.address) throw new Error("Freighter did not return an account.");
-      const net = await getNetwork();
-      setAddress(granted.address);
-      setNetworkPassphrase(net?.networkPassphrase);
+      const kit = await loadKit();
+      const { address: addr } = await kit.authModal();
+      if (!addr) throw new Error("The wallet did not return an account.");
+      setAddress(addr);
+      setWalletName(walletNameOf(kit));
+      const net = await kit.getNetwork().catch(() => undefined);
+      setNetworkPassphrase(net?.networkPassphrase ?? TESTNET_PASSPHRASE);
       try {
         localStorage.setItem(STORAGE_KEY, "1");
       } catch {
         // The connection still holds for this session.
       }
-      return granted.address;
+      return addr;
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not connect to Freighter.");
+      // Closing the picker is not an error worth showing.
+      const message = e instanceof Error ? e.message : String((e as { message?: string })?.message ?? "");
+      if (message && !/closed|cancel|reject/i.test(message)) setError(message);
       return undefined;
     } finally {
       setConnecting(false);
@@ -145,29 +172,27 @@ export function StellarWalletProvider({ children }: { children: React.ReactNode 
   }, []);
 
   const disconnect = useCallback(() => {
-    // Freighter has no revoke API — an extension grants access to a site, and only the
-    // extension can take it back. So this forgets the account locally, which is what
-    // "disconnect" means everywhere else, and stops the silent reconnect above.
     setAddress(undefined);
     setNetworkPassphrase(undefined);
+    setWalletName(undefined);
     setError(undefined);
     try {
       localStorage.removeItem(STORAGE_KEY);
     } catch {
       // Nothing to clean up.
     }
+    void loadKit()
+      .then((kit) => kit.disconnect())
+      .catch(() => undefined);
   }, []);
 
   const signXdr = useCallback(
     async (xdr: string, passphrase: string) => {
       if (!address) throw new Error("Connect a Stellar wallet first.");
-      const signed = await signTransaction(xdr, {
-        networkPassphrase: passphrase,
-        address,
-      });
-      if (signed?.error) throw new Error(String(signed.error));
+      const kit = await loadKit();
+      const signed = await kit.signTransaction(xdr, { networkPassphrase: passphrase, address });
       const envelope = signed?.signedTxXdr;
-      if (!envelope) throw new Error("Freighter returned no signed transaction.");
+      if (!envelope) throw new Error("The wallet returned no signed transaction.");
       return envelope;
     },
     [address]
@@ -175,7 +200,7 @@ export function StellarWalletProvider({ children }: { children: React.ReactNode 
 
   return (
     <StellarWalletContext.Provider
-      value={{ address, networkPassphrase, available, connecting, error, connect, disconnect, signXdr }}
+      value={{ address, networkPassphrase, walletName, available, connecting, error, connect, disconnect, signXdr }}
     >
       {children}
     </StellarWalletContext.Provider>
