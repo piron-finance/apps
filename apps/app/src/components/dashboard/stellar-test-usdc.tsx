@@ -73,7 +73,7 @@ export function StellarTestUsdc({
         disabled={busy}
         className="mt-2 rounded-full border border-brand-line px-3 py-1 text-[11px] text-brand-ink hover:bg-brand-soft disabled:opacity-50"
       >
-        {busy ? "Sign in Freighter…" : `Get test USDC for ${SWAP_XLM} XLM`}
+        {busy ? "Sign in your wallet…" : `Get test USDC for ${SWAP_XLM} XLM`}
       </button>
       {message && (
         <p className={`mt-2 text-[11px] ${message.ok ? "text-brand-ink" : "text-negative"}`}>{message.text}</p>

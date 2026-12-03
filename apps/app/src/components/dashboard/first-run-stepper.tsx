@@ -1,9 +1,11 @@
 "use client";
 
+import { OPEN_WALLET_CHOOSER } from "@/components/dashboard/wallet-button";
+
 import { useEffect, useState } from "react";
 import { useAccount, useReadContracts } from "wagmi";
 import { erc20Abi } from "viem";
-import { useWeb3Modal } from "@web3modal/wagmi/react";
+import { useHasAnyWallet } from "@/hooks/useInvestorWallets";
 import { Check, X } from "lucide-react";
 import { useUserPositions } from "@/hooks/useUserData";
 import { cn } from "@/lib/utils";
@@ -30,8 +32,9 @@ type Step = {
 };
 
 export function FirstRunStepper() {
-  const { address, isConnected } = useAccount();
-  const { open } = useWeb3Modal();
+  const { address } = useAccount();
+  // Any wallet counts: a Freighter connection is a connection.
+  const anyWallet = useHasAnyWallet();
   const [dismissed, setDismissed] = useState(true); // start hidden to avoid flash
 
   useEffect(() => {
@@ -68,8 +71,8 @@ export function FirstRunStepper() {
   const steps: Step[] = [
     {
       title: "Connect a wallet",
-      done: isConnected,
-      cta: isConnected ? undefined : { label: "Connect", onClick: () => open() },
+      done: anyWallet,
+      cta: anyWallet ? undefined : { label: "Connect", onClick: () => window.dispatchEvent(new Event(OPEN_WALLET_CHOOSER)) },
     },
     {
       title: "Claim test tokens",

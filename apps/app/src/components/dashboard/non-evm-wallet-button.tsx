@@ -35,7 +35,7 @@ export function NonEvmWalletButton({
   const label = (() => {
     if (wallet.connecting) return "Connecting…";
     if (runtime === "stellar") {
-      return stellar.available ? "Connect Freighter" : "Install Freighter";
+      return "Connect a Stellar wallet";
     }
     return solana.available
       ? `Connect ${solana.walletName ?? "wallet"}`

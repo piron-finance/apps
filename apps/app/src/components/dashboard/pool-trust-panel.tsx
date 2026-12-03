@@ -1,7 +1,8 @@
 "use client";
 
 import type { Pool } from "@/lib/api/types";
-import { getAddressUrl, getChainName } from "@/lib/constants/chains";
+import { getAddressUrl } from "@/lib/constants/chains";
+import { networkLabel } from "@/lib/constants/networks";
 
 /**
  * Trust & disclosures for a tokenized real-world-asset pool. Everything here is
@@ -91,7 +92,7 @@ export function PoolTrustPanel({ pool }: { pool: Pool }) {
         {pool.securityType && <Row label="Instrument">{pool.securityType}</Row>}
         {pool.riskRating && <Row label="Risk rating">{pool.riskRating}</Row>}
         {jurisdiction && <Row label="Jurisdiction">{jurisdiction}</Row>}
-        <Row label="Settlement">{getChainName(pool.chainId)}</Row>
+        <Row label="Settlement">{networkLabel(pool)}</Row>
         <Row label="Contract">
           <a
             href={contractUrl}
