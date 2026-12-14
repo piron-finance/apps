@@ -52,7 +52,7 @@ export default function InstitutionsPage() {
       description="Piron’s institutional surface is not live yet, but it is part of the roadmap. The goal is to give treasuries and professional allocators a cleaner operational layer around the same core idea: disciplined access to fixed income with better visibility into how capital moves."
       meta="Coming soon"
       actions={[
-        { label: "How it works", href: "/how-it-works" },
+        { label: "How it works", href: "/#how-it-works" },
         { label: "Read the docs", href: DOCS_URL, tone: "secondary" },
       ]}
     >
@@ -78,8 +78,8 @@ export default function InstitutionsPage() {
         description="We are building this page and product area with more operationally constrained users in mind."
       >
         <div className="grid gap-6 lg:grid-cols-[0.9fr_1.1fr]">
-          <div className="rounded-[1.75rem] border border-white/10 bg-black/30 p-6">
-            <p className="text-[11px] uppercase tracking-[0.22em] text-white/35">
+          <div className="panel p-6">
+            <p className="eyebrow">
               Target users
             </p>
             <div className="mt-5">
@@ -87,14 +87,14 @@ export default function InstitutionsPage() {
             </div>
           </div>
 
-          <div className="rounded-[1.75rem] border border-white/10 bg-black/30 p-6">
-            <p className="text-[11px] uppercase tracking-[0.22em] text-white/35">
+          <div className="panel p-6">
+            <p className="eyebrow">
               What to expect next
             </p>
             <div className="mt-5">
               <MarketingBulletList items={milestones} />
             </div>
-            <p className="mt-6 text-sm leading-relaxed text-white/55">
+            <p className="mt-6 text-sm leading-relaxed text-muted-foreground">
               This page will evolve as institutional onboarding, reporting, and
               allocation support move closer to public release. For now, it is
               the canonical place to signal that this track is planned and being

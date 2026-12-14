@@ -2,17 +2,223 @@
 @tailwind components;
 @tailwind utilities;
 
-@import "../styles/design-system.css";
+/* ============================================================================
+   Piron design tokens — the same set the app uses (apps/app/src/app/globals.css).
+   ----------------------------------------------------------------------------
+   The site and the app are one product to a visitor, so they share one palette,
+   one type scale and one structural rule: sections are separated by 1px
+   hairlines and whitespace, not by boxes, gradients or imagery. Change a value
+   here and in the app together.
+   ========================================================================== */
+
+:root {
+  --radius: 0.5rem;
+
+  --background: 40 24% 97%;
+  --foreground: 30 8% 10%;
+
+  --surface: 0 0% 100%;
+  --surface-sunken: 40 20% 95%;
+  --surface-raised: 0 0% 100%;
+
+  --border: 38 14% 88%;
+  --border-subtle: 40 16% 92%;
+  --border-strong: 36 12% 78%;
+
+  --muted: 40 18% 94%;
+  --muted-foreground: 32 5% 40%;
+  --subtle-foreground: 32 5% 53%;
+
+  --brand: 160 84% 17%;
+  --brand-strong: 162 88% 12%;
+  --brand-foreground: 45 40% 98%;
+  --brand-ink: 160 76% 21%;
+  --brand-soft: 158 34% 94%;
+  --brand-line: 158 28% 84%;
+
+  --positive: 152 62% 26%;
+  --positive-soft: 152 40% 94%;
+  --negative: 2 64% 44%;
+  --negative-soft: 6 64% 96%;
+  --warning: 30 84% 34%;
+  --warning-soft: 40 76% 93%;
+  --info: 214 64% 36%;
+  --info-soft: 212 64% 95%;
+
+  --ring: 160 70% 26%;
+
+  --shadow-raise:
+    0 1px 2px -1px hsl(32 20% 24% / 0.06), 0 10px 24px -12px hsl(32 20% 24% / 0.16);
+  --shadow-pop:
+    0 0 0 1px hsl(32 14% 82% / 0.6), 0 12px 32px -12px hsl(32 20% 20% / 0.18),
+    0 2px 6px -2px hsl(32 20% 20% / 0.08);
+}
+
+.dark {
+  --background: 240 6% 5%;
+  --foreground: 40 12% 95%;
+
+  --surface: 240 6% 7.5%;
+  --surface-sunken: 240 5% 10.5%;
+  --surface-raised: 240 5% 12%;
+
+  --border: 240 5% 15%;
+  --border-subtle: 240 5% 12%;
+  --border-strong: 240 4% 26%;
+
+  --muted: 240 5% 13%;
+  --muted-foreground: 40 4% 62%;
+  --subtle-foreground: 40 4% 46%;
+
+  --brand: 150 90% 40%;
+  --brand-strong: 150 92% 46%;
+  --brand-foreground: 150 90% 5%;
+  --brand-ink: 150 82% 50%;
+  --brand-soft: 152 50% 10%;
+  --brand-line: 152 38% 20%;
+
+  --positive: 150 72% 46%;
+  --positive-soft: 152 48% 10%;
+  --negative: 2 76% 63%;
+  --negative-soft: 2 42% 13%;
+  --warning: 38 88% 58%;
+  --warning-soft: 38 48% 11%;
+  --info: 210 84% 64%;
+  --info-soft: 212 48% 13%;
+
+  --ring: 150 72% 36%;
+
+  --shadow-raise:
+    0 0 0 1px hsl(240 5% 18%), 0 12px 28px -14px hsl(0 0% 0% / 0.7);
+  --shadow-pop:
+    0 0 0 1px hsl(240 5% 20%), 0 16px 40px -12px hsl(0 0% 0% / 0.7);
+}
+
+/* The blog and legal pages were written against an older set of names. They now
+   resolve to the tokens above, so every page draws from one palette. Declared on
+   `.dark` as well as `:root` because a custom property's var() is resolved where it
+   is declared: on `:root` alone, a `.dark` subtree (the blog index) would inherit the
+   light values. New code uses the token names directly. */
+:root,
+.dark {
+  --color-bg-primary: hsl(var(--background));
+  --color-bg-secondary: hsl(var(--surface-sunken));
+  --color-bg-tertiary: hsl(var(--muted));
+  --color-bg-warm: hsl(var(--background));
+  --color-bg-card: hsl(var(--surface));
+  --color-bg-card-hover: hsl(var(--surface-sunken));
+  --color-bg-elevated: hsl(var(--surface-raised));
+  --color-border: hsl(var(--border));
+  --color-border-hover: hsl(var(--border-strong));
+  --color-text-primary: hsl(var(--foreground));
+  --color-text-secondary: hsl(var(--muted-foreground));
+  --color-text-tertiary: hsl(var(--subtle-foreground));
+  --color-accent: hsl(var(--brand));
+  --color-accent-hover: hsl(var(--brand-strong));
+  --color-accent-subtle: hsl(var(--brand-soft));
+  --color-accent-text: hsl(var(--brand-foreground));
+}
+
+@layer base {
+  :root {
+    color-scheme: light;
+  }
+  .dark {
+    color-scheme: dark;
+  }
+
+  * {
+    @apply border-border;
+  }
+
+  html {
+    scroll-behavior: smooth;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    @apply bg-background font-sans text-foreground antialiased;
+    font-synthesis-weight: none;
+    /* Straight-sided 1, disambiguated l — as in the app. */
+    font-feature-settings:
+      "cv05" 1,
+      "cv08" 1,
+      "ss03" 1;
+  }
+
+  [data-numeric] {
+    font-variant-numeric: tabular-nums;
+    font-feature-settings:
+      "tnum" 1,
+      "cv05" 1;
+  }
+
+  ::selection {
+    background: hsl(var(--brand) / 0.16);
+  }
+
+  /* Anchored sections land below the sticky header instead of under it. */
+  [id] {
+    scroll-margin-top: 72px;
+  }
+}
+
+@layer components {
+  .eyebrow {
+    @apply text-[10.5px] font-semibold uppercase leading-none tracking-[0.13em] text-subtle-foreground;
+  }
+
+  .focus-ring {
+    @apply outline-none focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:ring-offset-2 focus-visible:ring-offset-background;
+  }
+
+  .panel {
+    @apply rounded-lg border border-border bg-surface;
+  }
+
+  /* The two button weights the site uses, matching the app's Connect button. */
+  .btn-primary {
+    @apply focus-ring inline-flex h-10 items-center justify-center gap-2 rounded-md bg-foreground px-4 text-[14px] font-medium text-background transition-colors hover:bg-foreground/85;
+  }
+  .btn-secondary {
+    @apply focus-ring inline-flex h-10 items-center justify-center gap-2 rounded-md border border-border-strong bg-surface px-4 text-[14px] font-medium text-foreground transition-colors hover:border-foreground/40;
+  }
+}
 
 @layer utilities {
-  /* Hide scrollbar for Chrome, Safari and Opera */
+  .text-balance {
+    text-wrap: balance;
+  }
+  .text-pretty {
+    text-wrap: pretty;
+  }
+
+  .tracking-display {
+    letter-spacing: -0.028em;
+  }
+  .tracking-title {
+    letter-spacing: -0.018em;
+  }
+
   .scrollbar-hide::-webkit-scrollbar {
     display: none;
   }
-
-  /* Hide scrollbar for IE, Edge and Firefox */
   .scrollbar-hide {
-    -ms-overflow-style: none; /* IE and Edge */
-    scrollbar-width: none; /* Firefox */
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-delay: 0ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+    html {
+      scroll-behavior: auto;
+    }
   }
 }

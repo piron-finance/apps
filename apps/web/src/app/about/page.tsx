@@ -45,7 +45,7 @@ export default function AboutPage() {
       title="Building a clearer path into global fixed income."
       description="Piron Finance is designing an access layer for fixed income products that feel transparent enough for on-chain users and disciplined enough for serious capital. The goal is not to make risk disappear. It is to make the path into yield more structured, more legible, and easier to evaluate."
       actions={[
-        { label: "How it works", href: "/how-it-works" },
+        { label: "How it works", href: "/#how-it-works" },
         { label: "Launch app", href: APP_URL },
         { label: "Read the docs", href: DOCS_URL, tone: "secondary" },
       ]}
@@ -56,7 +56,7 @@ export default function AboutPage() {
         description="Piron brings together wallet-native access, smart contract rails, and real-world asset pathways in a way that gives users a clearer picture of where yield is coming from and what conditions sit underneath it."
       >
         <div className="grid gap-6 lg:grid-cols-[1.2fr_0.8fr]">
-          <div className="space-y-4 text-sm leading-relaxed text-white/60 md:text-base">
+          <div className="space-y-4 text-sm leading-relaxed text-muted-foreground md:text-base">
             <p>
               We think the next generation of yield products needs more than a
               good headline APY. It needs cleaner product structure, better
@@ -71,8 +71,8 @@ export default function AboutPage() {
             </p>
           </div>
 
-          <div className="rounded-[1.75rem] border border-white/10 bg-black/30 p-6">
-            <p className="text-[11px] uppercase tracking-[0.22em] text-white/35">
+          <div className="panel p-6">
+            <p className="eyebrow">
               Operating principles
             </p>
             <div className="mt-5">

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import Header from "@/components/marketing/Header";
 import { Footer } from "@/components/marketing/footer";
+import { Container } from "@/components/marketing/kit";
 
 type Action = {
   label: string;
@@ -34,6 +35,7 @@ type MarketingBulletListProps = {
   items: string[];
 };
 
+/** The frame for the site's secondary pages, built from the homepage's parts. */
 export function MarketingPageShell({
   eyebrow,
   title,
@@ -43,102 +45,75 @@ export function MarketingPageShell({
   children,
 }: MarketingPageShellProps) {
   return (
-    <div className="relative min-h-screen w-full bg-surface-warm pt-16">
+    <div className="min-h-screen w-full">
       <Header />
-      <div className="relative overflow-x-hidden">
-        <section data-header-theme="dark" className="relative bg-[#0a0a0b] pt-12 pb-16 md:pt-16 md:pb-20">
-          <div className="relative mx-auto max-w-7xl px-6">
-            <p className="text-[13px] font-medium uppercase tracking-[0.2em] text-white/40">
-              {eyebrow}
+      <section className="pb-16 pt-32 sm:pb-20 sm:pt-40">
+        <Container>
+          <div className="max-w-[760px]">
+            <p className="eyebrow">{eyebrow}</p>
+            <h1 className="mt-5 text-balance text-[38px] font-semibold leading-[1.06] tracking-[-0.03em] text-foreground sm:text-[52px]">
+              {title}
+            </h1>
+            <p className="mt-6 max-w-[620px] text-pretty text-[17px] leading-[1.6] text-muted-foreground">
+              {description}
             </p>
-
-            <div className="mt-4 max-w-4xl">
-              <h1 className="text-5xl font-bold leading-[1.05] tracking-tight text-white md:text-6xl lg:text-7xl">
-                {title}
-              </h1>
-
-              <p className="mt-6 max-w-2xl text-base leading-relaxed text-white/60 md:text-lg">
-                {description}
-              </p>
-
-              {meta ? (
-                <p className="mt-4 text-sm text-white/30">{meta}</p>
-              ) : null}
-
-              {actions.length > 0 ? (
-                <div className="mt-8 flex flex-wrap items-center gap-4">
-                  {actions.map((action) => (
-                    <Link
-                      key={`${action.label}-${action.href}`}
-                      href={action.href}
-                      className={
-                        action.tone === "secondary"
-                          ? "rounded-full border border-white/[0.08] bg-white/[0.04] px-6 py-3 text-sm font-medium text-white/60 transition-colors hover:text-white"
-                          : "rounded-full bg-accent px-6 py-3 text-sm font-medium text-accent-text transition-colors hover:bg-accent-hover"
-                      }
-                    >
-                      {action.label}
-                    </Link>
-                  ))}
-                </div>
-              ) : null}
-            </div>
+            {meta ? <p className="mt-4 text-[13px] text-subtle-foreground">{meta}</p> : null}
+            {actions.length > 0 ? (
+              <div className="mt-9 flex flex-wrap items-center gap-3">
+                {actions.map((action, i) => (
+                  <Link
+                    key={`${action.label}-${action.href}`}
+                    href={action.href}
+                    // One primary action per page; the rest are secondary.
+                    className={
+                      i === 0 && action.tone !== "secondary"
+                        ? "btn-primary h-11 px-5"
+                        : "btn-secondary h-11 px-5"
+                    }
+                  >
+                    {action.label}
+                  </Link>
+                ))}
+              </div>
+            ) : null}
           </div>
-        </section>
+        </Container>
+      </section>
 
-        <section data-header-theme="light" className="bg-surface-warm pb-20">
-          <div className="mx-auto flex max-w-7xl flex-col gap-8 px-6">
-            {children}
-          </div>
-        </section>
+      {children}
 
-        <Footer />
-      </div>
+      <Footer />
     </div>
   );
 }
 
-export function MarketingSection({
-  eyebrow,
-  title,
-  description,
-  children,
-}: MarketingSectionProps) {
+export function MarketingSection({ eyebrow, title, description, children }: MarketingSectionProps) {
   return (
-    <section className="rounded-2xl bg-white p-8 shadow-[0_1px_3px_rgba(0,0,0,0.04)] md:p-10">
-      {eyebrow ? (
-        <p className="mb-3 text-[11px] font-medium uppercase tracking-[0.22em] text-content-tertiary">
-          {eyebrow}
-        </p>
-      ) : null}
-
-      <div className="max-w-3xl">
-        <h2 className="text-3xl font-bold tracking-tight text-content-primary md:text-4xl">
-          {title}
-        </h2>
-
-        {description ? (
-          <p className="mt-4 text-base leading-relaxed text-content-secondary">
-            {description}
-          </p>
-        ) : null}
-      </div>
-
-      <div className="mt-8">{children}</div>
+    <section className="border-t border-border py-16 sm:py-24">
+      <Container>
+        <div className="max-w-[680px]">
+          {eyebrow ? <p className="eyebrow">{eyebrow}</p> : null}
+          <h2 className="mt-4 text-balance text-[28px] font-semibold leading-[1.12] tracking-display text-foreground sm:text-[34px]">
+            {title}
+          </h2>
+          {description ? (
+            <p className="mt-4 text-pretty text-[16px] leading-[1.65] text-muted-foreground">
+              {description}
+            </p>
+          ) : null}
+        </div>
+        <div className="mt-10">{children}</div>
+      </Container>
     </section>
   );
 }
 
-export function MarketingCard({
-  title,
-  description,
-  children,
-}: MarketingCardProps) {
+export function MarketingCard({ title, description, children }: MarketingCardProps) {
   return (
-    <div className="rounded-xl bg-surface-warm p-6">
-      <h3 className="text-xl font-semibold tracking-tight text-content-primary">{title}</h3>
+    <div className="panel p-6">
+      <h3 className="text-[16px] font-medium tracking-title text-foreground">{title}</h3>
       {description ? (
-        <p className="mt-3 text-sm leading-relaxed text-content-secondary">
+        <p className="mt-2 text-pretty text-[14px] leading-[1.6] text-muted-foreground">
           {description}
         </p>
       ) : null}
@@ -149,11 +124,13 @@ export function MarketingCard({
 
 export function MarketingBulletList({ items }: MarketingBulletListProps) {
   return (
-    <ul className="space-y-3">
+    <ul>
       {items.map((item) => (
-        <li key={item} className="flex items-start gap-3 text-sm leading-relaxed text-content-secondary">
-          <span className="mt-1.5 h-2 w-2 rounded-full bg-accent" />
-          <span>{item}</span>
+        <li
+          key={item}
+          className="border-t border-border-subtle py-3 text-[14px] leading-[1.6] text-foreground first:border-t-0 first:pt-0"
+        >
+          {item}
         </li>
       ))}
     </ul>
