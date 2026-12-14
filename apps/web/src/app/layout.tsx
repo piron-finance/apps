@@ -1,34 +1,32 @@
-import type { Metadata } from "next";
-import { Inter, Source_Serif_4 } from "next/font/google";
-import { Analytics } from "@vercel/analytics/next"
+import type { Metadata, Viewport } from "next";
+import { Inter, JetBrains_Mono, Source_Serif_4 } from "next/font/google";
+import { Analytics } from "@vercel/analytics/next";
 import "./globals.css";
 
-const inter = Inter({ subsets: ["latin"] });
-// Editorial serif — used for long-form article reading (blog posts).
-const serif = Source_Serif_4({
-  subsets: ["latin"],
-  variable: "--font-serif",
-  display: "swap",
-});
+// The app's two faces, so the site and the app read as one product.
+const inter = Inter({ variable: "--font-sans", subsets: ["latin"], display: "swap" });
+const mono = JetBrains_Mono({ variable: "--font-mono", subsets: ["latin"], display: "swap" });
+// Long-form article reading on the blog.
+const serif = Source_Serif_4({ variable: "--font-serif", subsets: ["latin"], display: "swap" });
 
 export const metadata: Metadata = {
-  title: "Piron Finance — The onchain fixed-income operating system",
+  title: "Piron Finance — Fixed income, onchain",
   description:
-    "Access tokenized yield or launch, service and settle programmable fixed-income products with Piron.",
+    "Tokenized treasuries, fixed-rate deposits and individual credit deals, with the rate, lock-up, fees and exit terms shown before you deposit.",
 };
 
-export default function RootLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
+export const viewport: Viewport = {
+  themeColor: "#f9f7f4",
+};
+
+export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en">
-      <body className={`${inter.className} ${serif.variable} min-h-screen bg-surface-primary text-content-primary relative overflow-x-hidden antialiased`}>
-        <div className="relative z-10">
-          <main>{children}</main>
-          <Analytics/>
-        </div>
+      <body
+        className={`${inter.variable} ${mono.variable} ${serif.variable} min-h-screen overflow-x-hidden`}
+      >
+        <main>{children}</main>
+        <Analytics />
       </body>
     </html>
   );

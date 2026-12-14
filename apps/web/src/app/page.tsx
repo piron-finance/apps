@@ -1,21 +1,21 @@
+import Header from "@/components/marketing/Header";
 import { Hero } from "@/components/marketing/hero";
-import { ProductShowcase } from "@/components/marketing/product-showcase";
-import { PoolsSection } from "@/components/marketing/pools-section";
-import { ArchitectureSection } from "@/components/marketing/architecture-section";
+import { ProductsSection } from "@/components/marketing/products-section";
 import { HowItWorks } from "@/components/marketing/how-it-works";
+import { RisksSection } from "@/components/marketing/risks-section";
+import { IssuersSection } from "@/components/marketing/issuers-section";
 import { CTASection } from "@/components/marketing/cta-section";
 import { Footer } from "@/components/marketing/footer";
-import Header from "@/components/marketing/Header";
 
 export default function MarketingPage() {
   return (
-    <div className="relative min-h-screen w-full">
-      <Header transparent />
+    <div className="min-h-screen w-full">
+      <Header />
       <Hero />
-      <ProductShowcase />
-      <PoolsSection />
-      <ArchitectureSection />
+      <ProductsSection />
       <HowItWorks />
+      <RisksSection />
+      <IssuersSection />
       <CTASection />
       <Footer />
     </div>
